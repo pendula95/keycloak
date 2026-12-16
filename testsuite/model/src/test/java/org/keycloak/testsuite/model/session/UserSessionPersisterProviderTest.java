@@ -95,7 +95,6 @@ import static org.keycloak.models.utils.SessionTimeoutHelper.PERIODIC_CLEANER_ID
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
@@ -999,95 +998,6 @@ public class UserSessionPersisterProviderTest extends KeycloakModelTest {
         });
     }
 
-    @Deprecated(since = "26.5", forRemoval = true)
-    @Test
-    public void testUserSessionRememberMeMigration() {
-        Assume.assumeTrue(MultiSiteUtils.isPersistentSessionsEnabled());
-        // It tests if the "remember_me" value is applied from the data to the new column.
-        // To be removed when the field is removed from PersistentUserSessionData.
-
-        List<String> userSessionIds = Arrays.stream((UserSessionModel[]) withRealm(realmId, (session, realm) -> createSessions(session, realmId)))
-                .map(UserSessionModel::getId)
-                .toList();
-
-        // let ensure it has remember_me set to true
-        withRealmConsumer(realmId, (session, realm) -> assertTrue(loadUserSessionDirectlyDatabase(session, userSessionIds.get(0)).isRememberMe()));
-
-        // set the remember_me to false in the database, to simulate a migration.
-        withRealmConsumer(realmId, (session, realm) -> {
-            loadUserSessionDirectlyDatabase(session, userSessionIds.get(0)).setRememberMe(false);
-
-            //no cache with remote infinispan, but we have to clear the embedded cache.
-            if (!Profile.isFeatureEnabled(Profile.Feature.STATELESS) && InfinispanUtils.isEmbeddedInfinispan()) {
-                session.getProvider(InfinispanConnectionProvider.class).getCache(USER_SESSION_CACHE_NAME).clear();
-            }
-        });
-
-        // double-check if the column value is false now.
-        withRealmConsumer(realmId, (session, realm) -> assertFalse(loadUserSessionDirectlyDatabase(session, userSessionIds.get(0)).isRememberMe()));
-
-        // loading the session via UserSessionProvider should update the column
-        withRealmConsumer(realmId, (session, realm) -> assertTrue(session.sessions().getUserSession(realm, userSessionIds.get(0)).isRememberMe()));
-
-        // ensure the column is updated.
-        withRealmConsumer(realmId, (session, realm) -> assertTrue(loadUserSessionDirectlyDatabase(session, userSessionIds.get(0)).isRememberMe()));
-    }
-
-    @Deprecated(since = "26.5", forRemoval = true) // to be removed when remember_me is removed from the data column
-    @Test
-    public void testUserSessionRememberMeMigrationWithExpiration() {
-        Assume.assumeTrue(MultiSiteUtils.isPersistentSessionsEnabled());
-
-        RealmExpiration realmExpiration = withRealm(realmId, (session, realm) -> {
-            // enable remember me
-            realm.setRememberMe(true);
-            RealmExpiration expiration = RealmExpiration.fromRealm(realm);
-
-            // double max-idle and lifespan for remember me
-            realm.setSsoSessionIdleTimeoutRememberMe(expiration.maxIdle() * 2);
-            realm.setSsoSessionMaxLifespanRememberMe(expiration.lifespan() * 2);
-            return expiration;
-        });
-
-        final int initialCount = getPersistedUserSessionsCount();
-        final int sessionCount = JpaUserSessionPersisterProviderFactory.DEFAULT_EXPIRATION_BATCH * 2;
-
-        createSessions(sessionCount, value -> value % 2 == 0);
-        assertEquals(initialCount + sessionCount, getPersistedUserSessionsCount());
-
-        // se the column to null.
-        withRealmConsumer(realmId, (session, realm) -> {
-            EntityManager em = session.getProvider(JpaConnectionProvider.class).getEntityManager();
-            int count = em.createQuery("UPDATE PersistentUserSessionEntity sess SET sess.rememberMe = NULL WHERE sess.realmId = :realmId")
-                    .setParameter("realmId", realmId)
-                    .executeUpdate();
-            assertEquals(sessionCount, count);
-        });
-
-        // trigger expiration, it should perform the migration
-        // because PERIODIC_CLEANER_IDLE_TIMEOUT_WINDOW_SECONDS, nothing should be removed but all session should be migrated and the remember me column must be updated.
-        triggerExpiration(realmExpiration.maxIdle() + 10);
-        assertEquals(initialCount + sessionCount, getPersistedUserSessionsCount());
-
-        // check if everything worked as expected.
-        withRealmConsumer(realmId, (session, realm) -> {
-            EntityManager em = session.getProvider(JpaConnectionProvider.class).getEntityManager();
-            long count = em.createQuery("SELECT count(*) FROM PersistentUserSessionEntity sess WHERE sess.rememberMe IS NOT NULL AND sess.realmId = :realmId", Number.class)
-                    .setParameter("realmId", realmId)
-                    .getSingleResult()
-                    .longValue();
-            assertEquals(sessionCount, count);
-        });
-
-        // lets expire regular sessions
-        triggerExpiration(realmExpiration.maxIdle() + PERIODIC_CLEANER_IDLE_TIMEOUT_WINDOW_SECONDS + 10);
-        assertEquals(initialCount + (sessionCount / 2), getPersistedUserSessionsCount());
-
-        // lets expire regular sessions with remember me
-        triggerExpiration((realmExpiration.maxIdle() * 2) + PERIODIC_CLEANER_IDLE_TIMEOUT_WINDOW_SECONDS + 10);
-        assertEquals(initialCount, getPersistedUserSessionsCount());
-    }
-
     @Test
     public void testUserSessionWithRememberMeRemovedAfterRememberMeDisabled() {
         Assume.assumeTrue(MultiSiteUtils.isPersistentSessionsEnabled());
@@ -1113,42 +1023,8 @@ public class UserSessionPersisterProviderTest extends KeycloakModelTest {
         final int initialCount = getPersistedUserSessionsCount();
         final int sessionCount = JpaUserSessionPersisterProviderFactory.DEFAULT_EXPIRATION_BATCH * 2;
 
-        createSessions(sessionCount, value -> value % 2 == 0);
-        assertEquals(initialCount + sessionCount, getPersistedUserSessionsCount());
+        withRealmConsumer(realmId, (session, realm) -> realm.setRememberMe(false));
 
-        withRealmConsumer(realmId, (session, realm) -> {
-            EntityManager em = session.getProvider(JpaConnectionProvider.class).getEntityManager();
-            // se the column to null.
-            int count = em.createQuery("UPDATE PersistentUserSessionEntity sess SET sess.rememberMe = NULL WHERE sess.realmId = :realmId")
-                    .setParameter("realmId", realmId)
-                    .executeUpdate();
-            assertEquals(sessionCount, count);
-            // disable remember me
-            realm.setRememberMe(false);
-        });
-
-        // trigger expiration, it should perform the migration
-        // realm has remember me disabled, so half of the session should be deleted by the expiration job.
-        triggerExpiration(realmExpiration.maxIdle() + 10);
-        assertEquals(initialCount + (sessionCount / 2), getPersistedUserSessionsCount());
-        assertEquals((sessionCount / 2), getUserSessionInvalidRememberMeEventCount(userId));
-
-        // check if everything worked as expected.
-        withRealmConsumer(realmId, (session, realm) -> {
-            EntityManager em = session.getProvider(JpaConnectionProvider.class).getEntityManager();
-            long count = em.createQuery("SELECT count(*) FROM PersistentUserSessionEntity sess WHERE sess.rememberMe IS NOT NULL AND sess.realmId = :realmId", Number.class)
-                    .setParameter("realmId", realmId)
-                    .getSingleResult()
-                    .longValue();
-            assertEquals((sessionCount / 2), count);
-        });
-
-        // lets expire regular sessions
-        triggerExpiration(realmExpiration.maxIdle() + PERIODIC_CLEANER_IDLE_TIMEOUT_WINDOW_SECONDS + 10);
-        assertEquals(initialCount, getPersistedUserSessionsCount());
-
-        // these sessions have remember me column not null.
-        // ensure those are deleted too.
         createSessions(sessionCount, value -> value % 2 == 0);
         assertEquals(initialCount + sessionCount, getPersistedUserSessionsCount());
 

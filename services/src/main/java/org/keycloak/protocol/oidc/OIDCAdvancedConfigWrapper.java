@@ -31,7 +31,6 @@ import org.keycloak.models.utils.MapperTypeSerializer;
 import org.keycloak.representations.idm.ClientRepresentation;
 import org.keycloak.utils.StringUtil;
 
-import static org.keycloak.protocol.oidc.OIDCConfigAttributes.USE_LOWER_CASE_IN_TOKEN_RESPONSE;
 import static org.keycloak.protocol.oidc.OIDCConfigAttributes.USE_RFC9068_ACCESS_TOKEN_HEADER_TYPE;
 
 /**
@@ -161,26 +160,6 @@ public class OIDCAdvancedConfigWrapper extends AbstractClientConfigWrapper {
         setAttribute(OIDCConfigAttributes.JWKS_STRING, jwksString);
     }
 
-    public boolean isExcludeSessionStateFromAuthResponse() {
-        String excludeSessionStateFromAuthResponse = getAttribute(OIDCConfigAttributes.EXCLUDE_SESSION_STATE_FROM_AUTH_RESPONSE);
-        return Boolean.parseBoolean(excludeSessionStateFromAuthResponse);
-    }
-
-    public void setExcludeSessionStateFromAuthResponse(boolean excludeSessionStateFromAuthResponse) {
-        String val = String.valueOf(excludeSessionStateFromAuthResponse);
-        setAttribute(OIDCConfigAttributes.EXCLUDE_SESSION_STATE_FROM_AUTH_RESPONSE, val);
-    }
-
-    public boolean isExcludeIssuerFromAuthResponse() {
-        String excludeIssuerFromAuthResponse = getAttribute(OIDCConfigAttributes.EXCLUDE_ISSUER_FROM_AUTH_RESPONSE);
-        return Boolean.parseBoolean(excludeIssuerFromAuthResponse);
-    }
-
-    public void setExcludeIssuerFromAuthResponse(boolean excludeIssuerFromAuthResponse) {
-        String val = String.valueOf(excludeIssuerFromAuthResponse);
-        setAttribute(OIDCConfigAttributes.EXCLUDE_ISSUER_FROM_AUTH_RESPONSE, val);
-    }
-
     public boolean isUseDPoP() {
         String mode = getAttribute(OIDCConfigAttributes.DPOP_BOUND_ACCESS_TOKENS);
         return Boolean.parseBoolean(mode);
@@ -211,14 +190,6 @@ public class OIDCAdvancedConfigWrapper extends AbstractClientConfigWrapper {
     public void setUseRefreshToken(boolean useRefreshToken) {
         String val = String.valueOf(useRefreshToken);
         setAttribute(OIDCConfigAttributes.USE_REFRESH_TOKEN, val);
-    }
-
-    public boolean isUseLowerCaseInTokenResponse() {
-        return Boolean.parseBoolean(getAttribute(USE_LOWER_CASE_IN_TOKEN_RESPONSE, "false"));
-    }
-
-    public void setUseLowerCaseInTokenResponse(boolean useLowerCaseInTokenResponse) {
-        setAttribute(USE_LOWER_CASE_IN_TOKEN_RESPONSE, String.valueOf(useLowerCaseInTokenResponse));
     }
 
     public boolean isUseRfc9068AccessTokenHeaderType() {
@@ -512,24 +483,6 @@ public class OIDCAdvancedConfigWrapper extends AbstractClientConfigWrapper {
 
     public void setMinimumAcrValue(String minimumAcrValue) {
         setAttribute(Constants.MINIMUM_ACR_VALUE, minimumAcrValue);
-    }
-
-    public boolean isAllowTokenIntrospectionWithoutAudienceCheck() {
-        String val = getAttribute(OIDCConfigAttributes.ALLOW_TOKEN_INTROSPECTION_WITHOUT_AUDIENCE_CHECK, "false");
-        return Boolean.parseBoolean(val);
-    }
-
-    public void setAllowTokenIntrospectionWithoutAudienceCheck(boolean allow) {
-        setAttribute(OIDCConfigAttributes.ALLOW_TOKEN_INTROSPECTION_WITHOUT_AUDIENCE_CHECK, String.valueOf(allow));
-    }
-
-    public boolean isAllowUserinfoWithLightweightAccessToken() {
-        String val = getAttribute(OIDCConfigAttributes.ALLOW_USERINFO_WITH_LIGHTWEIGHT_ACCESS_TOKEN, "false");
-        return Boolean.parseBoolean(val);
-    }
-
-    public void setAllowUserinfoWithLightweightAccessToken(boolean allow) {
-        setAttribute(OIDCConfigAttributes.ALLOW_USERINFO_WITH_LIGHTWEIGHT_ACCESS_TOKEN, String.valueOf(allow));
     }
 
     public boolean isAllowOidcParamsInRedirectUris() {

@@ -240,12 +240,15 @@ public class RefreshTokenTest {
         try {
             oauth.scope(OAuth2Constants.OFFLINE_ACCESS);
             AccessTokenResponse tokens = loginForRefreshToken();
+
             user.admin().logout();
 
             AccessTokenResponse response = oauth.doRefreshTokenRequest(tokens.getRefreshToken());
-            assertThat(response.getStatusCode(), is(200));
-            assertThat(response.getAccessToken(), notNullValue());
-            assertThat(response.getRefreshToken(), notNullValue());
+            assertThat(response.getStatusCode(), is(400));
+            assertThat(response.getAccessToken(), nullValue());
+            assertThat(response.getRefreshToken(), nullValue());
+            assertThat(response.getError(), is("invalid_grant"));
+            assertThat(response.getErrorDescription(), is("Offline user session not found"));
         } finally {
             oauth.scope(null);
         }
@@ -1387,17 +1390,17 @@ public class RefreshTokenTest {
         AccessTokenResponse tokenResponse = oauth.doAccessTokenRequest(code);
 
         JWSHeader header = new JWSInput(tokenResponse.getAccessToken()).getHeader();
-        assertEquals(expectedAccessAlg, header.getAlgorithm().name());
+        assertEquals(expectedAccessAlg, header.getRawAlgorithm());
         assertEquals("JWT", header.getType());
         assertNull(header.getContentType());
 
         header = new JWSInput(tokenResponse.getIdToken()).getHeader();
-        assertEquals(expectedIdTokenAlg, header.getAlgorithm().name());
+        assertEquals(expectedIdTokenAlg, header.getRawAlgorithm());
         assertEquals("JWT", header.getType());
         assertNull(header.getContentType());
 
         header = new JWSInput(tokenResponse.getRefreshToken()).getHeader();
-        assertEquals(expectedRefreshAlg, header.getAlgorithm().name());
+        assertEquals(expectedRefreshAlg, header.getRawAlgorithm());
         assertEquals("JWT", header.getType());
         assertNull(header.getContentType());
 

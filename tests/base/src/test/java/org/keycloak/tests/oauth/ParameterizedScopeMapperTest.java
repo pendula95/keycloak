@@ -12,14 +12,15 @@ import org.keycloak.models.ClientScopeModel;
 import org.keycloak.models.Constants;
 import org.keycloak.models.ProtocolMapperModel;
 import org.keycloak.models.utils.ModelToRepresentation;
-import org.keycloak.protocol.oidc.OIDCConfigAttributes;
 import org.keycloak.protocol.oidc.OIDCLoginProtocol;
+import org.keycloak.protocol.oidc.mappers.AudienceProtocolMapper;
 import org.keycloak.protocol.oidc.mappers.ParameterizedScopeMapper;
 import org.keycloak.protocol.oidc.mappers.ParameterizedScopeUserPropertyMapper;
 import org.keycloak.protocol.oidc.scope.StringScopeType;
 import org.keycloak.protocol.oidc.scope.UsernameScopeType;
 import org.keycloak.representations.AccessToken;
 import org.keycloak.representations.idm.ClientScopeRepresentation;
+import org.keycloak.representations.oidc.TokenMetadataRepresentation;
 import org.keycloak.testframework.annotations.InjectClient;
 import org.keycloak.testframework.annotations.InjectEvents;
 import org.keycloak.testframework.annotations.InjectRealm;
@@ -217,7 +218,7 @@ public class ParameterizedScopeMapperTest {
                         + ": " + introspection.getError() + " - " + introspection.getErrorDescription());
 
         JsonNode json = introspection.asJsonNode();
-        Assertions.assertTrue(json.get("active").asBoolean());
+        Assertions.assertTrue(json.get(TokenMetadataRepresentation.ACTIVE).asBoolean());
         Assertions.assertEquals(TARGET_USERNAME, json.get(RAW_PARAM_CLAIM).asText());
         Assertions.assertEquals(targetUser.getId(), json.get(USER_ID_CLAIM).asText());
         Assertions.assertEquals("target@localhost", json.get(USER_EMAIL_CLAIM).asText());
@@ -457,7 +458,9 @@ public class ParameterizedScopeMapperTest {
                     .consentRequired(Boolean.TRUE)
                     .redirectUris("*")
                     .secret("password")
-                    .attribute(OIDCConfigAttributes.ALLOW_TOKEN_INTROSPECTION_WITHOUT_AUDIENCE_CHECK, "true");
+                    // Audience mapper so this client is in its own tokens' audience, which introspection requires
+                    .protocolMappers(ModelToRepresentation.toRepresentation(
+                            AudienceProtocolMapper.createClaimMapper("audience-to-itself", CLIENT_ID, null, true, false, true)));
         }
     }
 

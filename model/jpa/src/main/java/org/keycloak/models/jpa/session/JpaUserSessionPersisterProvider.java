@@ -286,9 +286,6 @@ public class JpaUserSessionPersisterProvider implements UserSessionPersisterProv
             return;
         }
 
-        // The offline sessions do not have remember_me flag. We do not waste time migrating them.
-        UserSessionExpirationLogic.migrateRememberMe(sessionFactory, realm, expiration, currentTime, expirationBatch);
-
         UserSessionExpirationLogic.expireRegularSessions(sessionFactory, realm, currentTime, expiration, false, expirationBatch);
         if (realm.isRememberMe()) {
             UserSessionExpirationLogic.expireRegularSessions(sessionFactory, realm, currentTime, expiration, true, expirationBatch);

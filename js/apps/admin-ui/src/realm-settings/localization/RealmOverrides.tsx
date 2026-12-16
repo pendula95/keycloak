@@ -20,10 +20,9 @@ import {
   MenuToggle,
   SelectGroup,
   SelectOption,
-  Text,
-  TextContent,
+  Content,
   TextInput,
-  TextVariants,
+  ContentVariants,
   ToolbarItem,
 } from "@patternfly/react-core";
 import {
@@ -44,6 +43,7 @@ import {
 } from "@patternfly/react-table";
 import { useRef, useState } from "react";
 import { useForm } from "react-hook-form";
+import type { i18n as I18n } from "i18next";
 import { useTranslation } from "react-i18next";
 import { useAdminClient } from "../../admin-client";
 import { useConfirmDialog } from "../../components/confirm-dialog/ConfirmDialog";
@@ -74,6 +74,34 @@ type LocaleTranslations = {
 
 function translationId(realm: string, locale: string, key: string) {
   return JSON.stringify([realm, locale, key]);
+}
+
+async function reloadLocaleResourcesWithoutKeys(
+  i18n: I18n,
+  locale: string,
+  realm: string,
+  deletedKeys: Iterable<string>,
+) {
+  // RealmContext loads translations under encodeURIComponent(realm).
+  const namespace = encodeURIComponent(realm);
+  const existing = i18n.getResourceBundle(locale, namespace) as
+    | Record<string, string>
+    | undefined;
+
+  // reloadResources / addResourceBundle shallow-merge into the current bundle,
+  // so deleted overrides with no theme fallback would otherwise stay visible.
+  // Replace the bundle without those keys first, then reload so theme defaults
+  // for the removed keys can come back from the backend.
+  if (existing) {
+    const next = { ...existing };
+    for (const key of deletedKeys) {
+      delete next[key];
+    }
+    i18n.removeResourceBundle(locale, namespace);
+    i18n.addResourceBundle(locale, namespace, next, true, true);
+  }
+
+  await i18n.reloadResources([locale], [namespace]);
 }
 
 export type TranslationForm = {
@@ -269,14 +297,6 @@ export const RealmOverrides = ({
             key,
           });
           deletedKeys.add(key);
-
-          const messages = i18n.getResourceBundle(
-            selectMenuLocale,
-            encodeURIComponent(realmName),
-          ) as Record<string, string> | undefined;
-          if (messages) {
-            delete messages[key];
-          }
         }
         addAlert(t("deleteAllTranslationsSuccess"), AlertVariant.success);
       } catch (error) {
@@ -295,6 +315,12 @@ export const RealmOverrides = ({
               : previous,
           );
           setAreAllRowsSelected(false);
+          await reloadLocaleResourcesWithoutKeys(
+            i18n,
+            selectMenuLocale,
+            realmName,
+            deletedKeys,
+          );
         }
         setDeletingIds(new Set());
       }
@@ -361,14 +387,14 @@ export const RealmOverrides = ({
           form={translationForm}
         />
       )}
-      <TextContent>
-        <Text
-          className="pf-v5-u-mt-lg pf-v5-u-ml-md"
-          component={TextVariants.p}
+      <Content>
+        <Content
+          className="pf-v6-u-mt-lg pf-v6-u-ml-md"
+          component={ContentVariants.p}
         >
           {t("realmOverridesDescription")}
-        </Text>
-      </TextContent>
+        </Content>
+      </Content>
       <PaginatingTableToolbar
         count={translations.length}
         first={first}
@@ -495,7 +521,7 @@ export const RealmOverrides = ({
           >
             <Thead>
               <Tr>
-                <Th className="pf-v5-u-px-lg">
+                <Th className="pf-v6-u-px-lg">
                   <input
                     type="checkbox"
                     aria-label={t("selectAll")}
@@ -505,8 +531,8 @@ export const RealmOverrides = ({
                     data-testid="selectAll"
                   />
                 </Th>
-                <Th className="pf-v5-u-py-lg">{t("key")}</Th>
-                <Th className="pf-v5-u-py-lg">{t("value")}</Th>
+                <Th className="pf-v6-u-py-lg">{t("key")}</Th>
+                <Th className="pf-v6-u-py-lg">{t("value")}</Th>
                 <Th aria-hidden="true" />
               </Tr>
             </Thead>
@@ -519,7 +545,7 @@ export const RealmOverrides = ({
                 return (
                   <Tr key={id}>
                     <Td
-                      className="pf-v5-u-px-lg"
+                      className="pf-v6-u-px-lg"
                       select={{
                         rowIndex,
                         onSelect: (_, isSelected) =>
@@ -528,11 +554,11 @@ export const RealmOverrides = ({
                         isDisabled: isDeleting,
                       }}
                     />
-                    <Td className="pf-m-sm pf-v5-u-px-sm" dataLabel={t("key")}>
+                    <Td className="pf-m-sm pf-v6-u-px-sm" dataLabel={t("key")}>
                       {key}
                     </Td>
                     <Td
-                      className="pf-m-sm pf-v5-u-px-sm"
+                      className="pf-m-sm pf-v6-u-px-sm"
                       dataLabel={t("value")}
                     >
                       <Form
@@ -547,14 +573,14 @@ export const RealmOverrides = ({
                       >
                         <FormGroup
                           fieldId="kc-translationValue"
-                          className="pf-v5-u-display-inline-block"
+                          className="pf-v6-u-display-inline-block"
                         >
                           {draft ? (
                             <>
                               <TextInput
                                 aria-label={t("editTranslationValue")}
                                 type="text"
-                                className="pf-v5-u-w-initial"
+                                className="pf-v6-u-w-initial"
                                 data-testid={`editTranslationValueInput-${rowIndex}`}
                                 value={draft.value}
                                 isDisabled={draft.isSaving || isDeletingRow}
@@ -593,6 +619,7 @@ export const RealmOverrides = ({
                                 key="edit"
                                 type="button"
                                 isDisabled={isDeletingRow}
+                                icon={<PencilAltIcon />}
                                 onClick={() => {
                                   setDrafts((previous) => ({
                                     ...previous,
@@ -603,9 +630,7 @@ export const RealmOverrides = ({
                                 variant="link"
                                 className="pf-m-plain"
                                 data-testid={`editTranslationBtn-${rowIndex}`}
-                              >
-                                <PencilAltIcon />
-                              </Button>
+                              />
                             </>
                           )}
                         </FormGroup>
